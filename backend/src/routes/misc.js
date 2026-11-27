@@ -17,6 +17,8 @@ export const DEFAULT_BUSINESS = {
   email: 'hello@example.com',
   hours: [['Monday to Friday', '10:00 to 19:00'], ['Saturday', '10:00 to 16:00'], ['Sunday', 'By appointment']],
   mapEmbedUrl: '',
+  mapLat: 22.7533,
+  mapLng: 75.8937,
 }
 
 // ---------- auth ----------
@@ -48,6 +50,109 @@ settings.put('/business', requireAdmin, wrap((req, res) => {
   const d = parse(businessSchema, req.body)
   db.prepare("INSERT INTO settings (key, value) VALUES ('business', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(d))
   res.json(readBusiness())
+}))
+
+const isValidCoord = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+const roundCoord = (n) => Math.round(n * 1e6) / 1e6
+
+export function extractCoordsFromText(raw) {
+  const s = String(raw ?? '').trim()
+  const direct = s.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/)
+  if (direct) {
+    const lat = Number(direct[1]); const lng = Number(direct[2])
+    if (isValidCoord(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
+  }
+  const pin3d4d = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i)
+  if (pin3d4d) {
+    const lat = Number(pin3d4d[1]); const lng = Number(pin3d4d[2])
+    if (isValidCoord(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
+  }
+  const osmParams = s.match(/mlat=(-?\d+(?:\.\d+)?).*?mlon=(-?\d+(?:\.\d+)?)/i)
+  if (osmParams) {
+    const lat = Number(osmParams[1]); const lng = Number(osmParams[2])
+    if (isValidCoord(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
+  }
+  const osmHash = s.match(/#map=\d+\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/i)
+  if (osmHash) {
+    const lat = Number(osmHash[1]); const lng = Number(osmHash[2])
+    if (isValidCoord(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
+  }
+  const gmaps = s.match(/(?:@|[?&](?:q|query|ll)=)(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i)
+  if (gmaps) {
+    const lat = Number(gmaps[1]); const lng = Number(gmaps[2])
+    if (isValidCoord(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
+  }
+  return null
+}
+
+function extractPlaceFromMapUrl(raw) {
+  try {
+    const u = new URL(raw)
+    const q = u.searchParams.get('q') || u.searchParams.get('query')
+    if (q && !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(q.trim())) return q.trim()
+    const placeMatch = u.pathname.match(/\/maps\/place\/([^/]+)/i)
+    if (placeMatch) return decodeURIComponent(placeMatch[1].replace(/\+/g, ' '))
+  } catch { /* not a URL */ }
+  return null
+}
+
+const SHORT_MAP_HOSTS = new Set(['maps.app.goo.gl', 'goo.gl', 'g.co'])
+
+// GET /settings/geocode?q=...  (admin: resolves place names, coordinates, and Google/OSM map URLs)
+settings.get('/geocode', requireAdmin, wrap(async (req, res) => {
+  let q = String(req.query.q ?? '').trim()
+  if (!q) throw new HttpError(400, 'Search query is required.')
+
+  const directCoords = extractCoordsFromText(q)
+  if (directCoords) return res.json({ results: [{ label: `${directCoords[0]}, ${directCoords[1]}`, lat: directCoords[0], lng: directCoords[1] }] })
+
+  // Follow redirects for known Google Maps short links (maps.app.goo.gl / goo.gl / g.co)
+  try {
+    const u = new URL(q)
+    if (u.protocol === 'https:' && SHORT_MAP_HOSTS.has(u.hostname.toLowerCase())) {
+      const r = await fetch(u.toString(), { method: 'GET', redirect: 'follow', headers: { 'User-Agent': 'HaldenRoweRealEstate/1.0' } })
+      const finalUrl = r.url || q
+      const coords = extractCoordsFromText(finalUrl)
+      if (coords) return res.json({ results: [{ label: `${coords[0]}, ${coords[1]}`, lat: coords[0], lng: coords[1] }] })
+      q = extractPlaceFromMapUrl(finalUrl) ?? q
+    } else {
+      q = extractPlaceFromMapUrl(q) ?? q
+    }
+  } catch { /* plain text query */ }
+
+  // 1) Try Nominatim from backend with proper User-Agent (avoids browser CORS/403)
+  try {
+    const nom = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`, {
+      headers: { 'User-Agent': 'HaldenRoweRealEstate/1.0 (admin-location-picker)', Accept: 'application/json' },
+    })
+    if (nom.ok) {
+      const items = await nom.json()
+      if (Array.isArray(items) && items.length) {
+        return res.json({
+          results: items.map((i) => ({ label: i.display_name, lat: roundCoord(Number(i.lat)), lng: roundCoord(Number(i.lon)) }))
+            .filter((i) => isValidCoord(i.lat, i.lng)),
+        })
+      }
+    }
+  } catch { /* fall through to Photon */ }
+
+  // 2) Fallback: Photon (Komoot) geocoder
+  try {
+    const ph = await fetch(`https://photon.komoot.io/api/?limit=5&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } })
+    if (ph.ok) {
+      const data = await ph.json()
+      const features = Array.isArray(data?.features) ? data.features : []
+      const results = features.map((f) => {
+        const [lng, lat] = f.geometry?.coordinates ?? []
+        const p = f.properties ?? {}
+        const label = [p.name, p.street, p.city || p.town || p.village, p.state, p.country].filter(Boolean).join(', ')
+        return { label: label || `${lat}, ${lng}`, lat: roundCoord(Number(lat)), lng: roundCoord(Number(lng)) }
+      }).filter((i) => isValidCoord(i.lat, i.lng))
+      return res.json({ results })
+    }
+  } catch { /* fall through */ }
+
+  res.json({ results: [] })
 }))
 
 // ---------- uploads ----------

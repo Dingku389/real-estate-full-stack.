@@ -10,6 +10,8 @@ export const business = {
   hours: [['Monday to Friday', '10:00 to 19:00'], ['Saturday', '10:00 to 16:00'], ['Sunday', 'By appointment']] as [string, string][],
   // Fallback map URL from .env (VITE_GOOGLE_MAPS_EMBED_URL); the admin's saved value wins when set.
   mapEmbedUrl: ((import.meta as any).env?.VITE_GOOGLE_MAPS_EMBED_URL ?? '') as string,
+  mapLat: 22.7533,
+  mapLng: 75.8937,
 }
 
 /** Loads the admin-managed details into `business` (waits at most 2.5 s so a slow API never blocks the page). */
@@ -22,5 +24,7 @@ export async function loadBusiness(): Promise<void> {
     if (b.email) business.email = b.email
     if (b.hours?.length) business.hours = b.hours
     if (b.mapEmbedUrl) business.mapEmbedUrl = b.mapEmbedUrl
+    if (typeof b.mapLat === 'number' && Number.isFinite(b.mapLat)) business.mapLat = b.mapLat
+    if (typeof b.mapLng === 'number' && Number.isFinite(b.mapLng)) business.mapLng = b.mapLng
   } catch (e) { console.warn('[api] using default business details', e) }
 }

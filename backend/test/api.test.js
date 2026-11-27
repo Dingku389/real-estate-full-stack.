@@ -139,12 +139,27 @@ describe('site content collections', () => {
 
 describe('business settings', () => {
   it('saves and serves them publicly', async () => {
-    const b = { addressLines: ['1 Main St', '', 'City'], phone: '+91 1', email: 'a@b.co', hours: [['Mon', '9'], ['Sunday']], mapEmbedUrl: 'https://www.google.com/maps/embed?pb=x' }
+    const b = { addressLines: ['1 Main St', '', 'City'], phone: '+91 1', email: 'a@b.co', hours: [['Mon', '9'], ['Sunday']], mapEmbedUrl: 'https://www.google.com/maps/embed?pb=x', mapLat: 22.75, mapLng: 75.89 }
     const r = await call('PUT', '/settings/business', b); assert.equal(r.status, 200)
     const pub = (await call('GET', '/settings/business', null, false)).body
     assert.deepEqual(pub.addressLines, ['1 Main St', 'City']); assert.deepEqual(pub.hours, [['Mon', '9'], ['Sunday', '']])
+    assert.equal(pub.mapLat, 22.75); assert.equal(pub.mapLng, 75.89)
   })
   it('rejects a non-https map URL', async () => assert.equal((await call('PUT', '/settings/business', { addressLines: [], phone: '', email: '', hours: [], mapEmbedUrl: 'javascript:alert(1)' })).status, 400))
+  it('rejects out-of-range map coordinates', async () => {
+    assert.equal((await call('PUT', '/settings/business', { addressLines: [], phone: '', email: '', hours: [], mapLat: 95, mapLng: 75 })).status, 400)
+    assert.equal((await call('PUT', '/settings/business', { addressLines: [], phone: '', email: '', hours: [], mapLat: 22, mapLng: 200 })).status, 400)
+  })
+  it('resolves coordinates and Google Maps URLs via /settings/geocode', async () => {
+    assert.equal((await call('GET', '/settings/geocode?q=22.7533,75.8937', null, false)).status, 401)
+    const direct = await call('GET', '/settings/geocode?q=22.7533,75.8937')
+    assert.equal(direct.status, 200)
+    assert.deepEqual(direct.body.results[0], { label: '22.7533, 75.8937', lat: 22.7533, lng: 75.8937 })
+    const gmaps = await call('GET', '/settings/geocode?q=' + encodeURIComponent('https://www.google.com/maps/place/Test/@22.724,75.863,12z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d22.7533!4d75.8937'))
+    assert.equal(gmaps.status, 200)
+    assert.equal(gmaps.body.results[0].lat, 22.7533)
+    assert.equal(gmaps.body.results[0].lng, 75.8937)
+  })
 })
 
 describe('uploads', () => {

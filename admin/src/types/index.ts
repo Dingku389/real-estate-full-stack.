@@ -17,4 +17,4 @@ export interface ContactPayload { name: string; email: string; phone?: string; m
 export interface ListingPayload { ownerName: string; email: string; address: string; propertyType: PropertyType; notes?: string }
 // ---- Admin-only types ----
 export interface Enquiry extends ContactPayload { id: string; createdAt: string; status: 'new' | 'handled' }
-export interface BusinessInfo { addressLines: string[]; phone: string; email: string; hours: [string, string][]; mapEmbedUrl: string }
+export interface BusinessInfo { addressLines: string[]; phone: string; email: string; hours: [string, string][]; mapEmbedUrl: string; mapLat?: number; mapLng?: number }

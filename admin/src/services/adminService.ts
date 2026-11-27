@@ -12,6 +12,7 @@ export const enquiryStore = createStore<Enquiry>('enquiries')
 export const businessService = {
   get: () => request<BusinessInfo>('/settings/business'),
   async save(b: BusinessInfo) { await request<BusinessInfo>('/settings/business', { method: 'PUT', body: JSON.stringify(b) }) },
+  geocode: (q: string) => request<{ results: Array<{ label: string; lat: number; lng: number }> }>(`/settings/geocode?q=${encodeURIComponent(q)}`),
 }
 /** POST /uploads (multipart). Returns hosted image URLs. Used by ImageUploader. */
 export async function uploadImages(files: File[]): Promise<string[]> {

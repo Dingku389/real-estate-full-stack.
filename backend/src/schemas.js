@@ -58,7 +58,9 @@ export const businessSchema = z.object({
   email: z.union([z.literal(''), z.string().trim().email().max(200)]),
   hours: z.array(z.array(z.string().trim().max(100)).max(3)).max(14)
     .transform((rows) => rows.map(([d = '', t = '']) => [d, t]).filter(([d, t]) => d || t)),
-  mapEmbedUrl: z.string().trim().max(2000).refine((u) => u === '' || /^https:\/\//i.test(u), 'Map URL must start with https://'),
+  mapEmbedUrl: z.string().trim().max(2000).optional().default('').refine((u) => u === '' || /^https:\/\//i.test(u), 'Map URL must start with https://'),
+  mapLat: z.coerce.number().finite().min(-90).max(90).optional(),
+  mapLng: z.coerce.number().finite().min(-180).max(180).optional(),
 })
 
 export const propertyQuerySchema = z.object({
