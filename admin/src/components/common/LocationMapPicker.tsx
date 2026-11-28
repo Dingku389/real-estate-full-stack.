@@ -165,7 +165,7 @@ export default function LocationMapPicker({ lat, lng, addressLines, onChange }: 
     void runSearch(addr, true)
   }
 
-  const googleEmbedSrc = `https://maps.google.com/maps?q=${lat},${lng}&z=15&output=embed`
+  const googleEmbedSrc = `https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${encodeURIComponent(`${lat},${lng}`)}!6i15`
   const googleOpenUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
 
   return (

@@ -27,7 +27,7 @@ export default function Visit() {
 
   const hasCoords = Number.isFinite(b.mapLat) && Number.isFinite(b.mapLng)
   const query = hasCoords ? `${b.mapLat},${b.mapLng}` : b.addressLines.join(', ')
-  const embedSrc = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&z=15&output=embed`
+  const embedSrc = `https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${encodeURIComponent(query)}!6i15`
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`
 
   return (
