@@ -5,7 +5,7 @@ export default function Visit() {
   const hasCoords = Number.isFinite(b.mapLat) && Number.isFinite(b.mapLng)
   const query = hasCoords ? `${b.mapLat},${b.mapLng}` : b.addressLines.join(', ')
   const embedSrc = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&z=15&output=embed`
-  const directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`
 
   return (
     <section id="visit" className="mx-auto grid max-w-[1440px] scroll-mt-20 gap-12 px-5 py-24 md:px-10 lg:grid-cols-12">
