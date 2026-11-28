@@ -1,7 +1,30 @@
-import { business as b } from '../../config/business'
+import { useEffect, useState } from 'react'
+import { request } from '../../config/api'
+import { business as initialBusiness } from '../../config/business'
 
-/** Office address + Google Maps embed from saved coordinates (or address fallback). */
+/** Office address + Google Maps embed and Directions link synced with admin Settings. */
 export default function Visit() {
+  const [b, setB] = useState(initialBusiness)
+
+  useEffect(() => {
+    let active = true
+    request<typeof initialBusiness>('/settings/business')
+      .then((fresh) => {
+        if (!active) return
+        setB((prev) => ({
+          addressLines: fresh.addressLines?.length ? fresh.addressLines : prev.addressLines,
+          phone: fresh.phone || prev.phone,
+          email: fresh.email || prev.email,
+          hours: fresh.hours?.length ? fresh.hours : prev.hours,
+          mapEmbedUrl: fresh.mapEmbedUrl ?? prev.mapEmbedUrl,
+          mapLat: typeof fresh.mapLat === 'number' && Number.isFinite(fresh.mapLat) ? fresh.mapLat : prev.mapLat,
+          mapLng: typeof fresh.mapLng === 'number' && Number.isFinite(fresh.mapLng) ? fresh.mapLng : prev.mapLng,
+        }))
+      })
+      .catch(() => { /* fallback to initialBusiness */ })
+    return () => { active = false }
+  }, [])
+
   const hasCoords = Number.isFinite(b.mapLat) && Number.isFinite(b.mapLng)
   const query = hasCoords ? `${b.mapLat},${b.mapLng}` : b.addressLines.join(', ')
   const embedSrc = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&z=15&output=embed`
