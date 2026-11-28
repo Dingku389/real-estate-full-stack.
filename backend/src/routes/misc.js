@@ -56,7 +56,9 @@ const isValidCoord = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) 
 const roundCoord = (n) => Math.round(n * 1e6) / 1e6
 
 export function extractCoordsFromText(raw) {
-  const s = String(raw ?? '').trim()
+  let s = String(raw ?? '').trim()
+  const iframeSrc = s.match(/<iframe[^>]+src=["']([^"']+)["']/i)
+  if (iframeSrc) s = iframeSrc[1].trim()
   const direct = s.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/)
   if (direct) {
     const lat = Number(direct[1]); const lng = Number(direct[2])
@@ -65,6 +67,11 @@ export function extractCoordsFromText(raw) {
   const pin3d4d = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i)
   if (pin3d4d) {
     const lat = Number(pin3d4d[1]); const lng = Number(pin3d4d[2])
+    if (isValidCoord(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
+  }
+  const embed2d3d = s.match(/!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/i)
+  if (embed2d3d) {
+    const lng = Number(embed2d3d[1]); const lat = Number(embed2d3d[2])
     if (isValidCoord(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
   }
   const osmParams = s.match(/mlat=(-?\d+(?:\.\d+)?).*?mlon=(-?\d+(?:\.\d+)?)/i)

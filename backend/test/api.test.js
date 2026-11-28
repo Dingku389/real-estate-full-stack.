@@ -159,6 +159,10 @@ describe('business settings', () => {
     assert.equal(gmaps.status, 200)
     assert.equal(gmaps.body.results[0].lat, 22.7533)
     assert.equal(gmaps.body.results[0].lng, 75.8937)
+    const embed = await call('GET', '/settings/geocode?q=' + encodeURIComponent('<iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3679!2d75.8937!3d22.7533!2m3!1f0"></iframe>'))
+    assert.equal(embed.status, 200)
+    assert.equal(embed.body.results[0].lat, 22.7533)
+    assert.equal(embed.body.results[0].lng, 75.8937)
   })
 })
 

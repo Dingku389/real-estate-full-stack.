@@ -20,9 +20,11 @@ const roundCoord = (n: number) => Math.round(n * 1e6) / 1e6
 const isValidCoords = (lat: number, lng: number) =>
   Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
 
-/** Extracts coordinates from "lat, lng", Google Maps URLs, or OpenStreetMap URLs. */
+/** Extracts coordinates from "lat, lng", Google Maps URLs/embed iframes, or OpenStreetMap URLs. */
 function parseLocationInput(raw: string): [number, number] | null {
-  const s = raw.trim()
+  let s = raw.trim()
+  const iframeSrc = s.match(/<iframe[^>]+src=["']([^"']+)["']/i)
+  if (iframeSrc) s = iframeSrc[1].trim()
   const direct = s.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/)
   if (direct) {
     const lat = Number(direct[1]); const lng = Number(direct[2])
@@ -31,6 +33,11 @@ function parseLocationInput(raw: string): [number, number] | null {
   const pin3d4d = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i)
   if (pin3d4d) {
     const lat = Number(pin3d4d[1]); const lng = Number(pin3d4d[2])
+    if (isValidCoords(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
+  }
+  const embed2d3d = s.match(/!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/i)
+  if (embed2d3d) {
+    const lng = Number(embed2d3d[1]); const lat = Number(embed2d3d[2])
     if (isValidCoords(lat, lng)) return [roundCoord(lat), roundCoord(lng)]
   }
   const osmParams = s.match(/mlat=(-?\d+(?:\.\d+)?).*?mlon=(-?\d+(?:\.\d+)?)/i)
@@ -203,7 +210,7 @@ export default function LocationMapPicker({ lat, lng, addressLines, onChange }: 
           <input
             type="text"
             className="inp"
-            placeholder="Search any place name, or paste a Google Maps link / lat, lng…"
+            placeholder="Search place name, or paste Google Maps link / embed code / lat, lng…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
